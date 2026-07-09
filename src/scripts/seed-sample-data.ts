@@ -278,6 +278,129 @@ db.prepare(
   1,
 );
 
+// Create Xquik MCP Server
+const xquikAuthorId = randomUUID();
+db.prepare(
+  `
+  INSERT INTO authors (author_id, name, url, verified)
+  VALUES (?, ?, ?, ?)
+`,
+).run(xquikAuthorId, 'Xquik', 'https://xquik.com', 1);
+
+const xquikServerId = randomUUID();
+db.prepare(
+  `
+  INSERT INTO servers (
+    server_id, name, description, version, author_id,
+    repository_type, repository_url,
+    deployment_type, trust_level,
+    categories, tags,
+    popularity_score, install_count,
+    last_updated
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`,
+).run(
+  xquikServerId,
+  'Xquik MCP Server',
+  'Connect AI agents to Xquik for X data workflows including tweet search, user lookup, media download, monitoring, and writes.',
+  '2.4.8',
+  xquikAuthorId,
+  'github',
+  'https://github.com/Xquik-dev/x-twitter-scraper',
+  'remote',
+  'community',
+  JSON.stringify(['social-data', 'automation']),
+  JSON.stringify(['xquik', 'x-data', 'social-media', 'streamable-http']),
+  70,
+  0,
+  new Date().toISOString(),
+);
+
+for (const [domain, priority] of [
+  ['xquik.com', 3],
+  ['docs.xquik.com', 2],
+] as const) {
+  db.prepare(
+    `
+    INSERT INTO domain_mappings (
+      mapping_id, server_id, domain_pattern, match_type, priority,
+      auto_suggest, auto_install
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+  `,
+  ).run(randomUUID(), xquikServerId, domain, 'exact', priority, 1, 0);
+}
+
+const xquikConfigId = randomUUID();
+db.prepare(
+  `
+  INSERT INTO configurations (
+    config_id, server_id,
+    transport, connection_base_url, connection_endpoint,
+    connection_method, connection_protocol_version,
+    connection_data, is_default, priority
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`,
+).run(
+  xquikConfigId,
+  xquikServerId,
+  'http',
+  'https://xquik.com',
+  '/mcp',
+  'POST',
+  'streamable-http',
+  JSON.stringify({
+    manifest_url: 'https://xquik.com/.well-known/mcp.json',
+    docs_url: 'https://docs.xquik.com/mcp/overview',
+  }),
+  1,
+  0,
+);
+
+db.prepare(
+  `
+  INSERT INTO authentication_configs (
+    auth_id, server_id,
+    auth_type, priority, is_default, required, recommended,
+    display_name, description,
+    config_data
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`,
+).run(
+  randomUUID(),
+  xquikServerId,
+  'api_key',
+  1,
+  1,
+  1,
+  1,
+  'Xquik API Key',
+  'Required to access the Xquik MCP endpoint',
+  JSON.stringify({
+    method: 'bearer',
+    token_location: 'header',
+    header_name: 'Authorization',
+    env_variable_name: 'XQUIK_API_KEY',
+    docs_url: 'https://docs.xquik.com/mcp/overview',
+  }),
+);
+
+db.prepare(
+  `
+  INSERT INTO installation_prerequisites (
+    prerequisite_id, server_id,
+    prerequisite_type, name, description, install_url
+  ) VALUES (?, ?, ?, ?, ?, ?)
+`,
+).run(
+  randomUUID(),
+  xquikServerId,
+  'credential',
+  'Xquik API key',
+  'Create an API key in the Xquik dashboard before connecting the remote MCP server.',
+  'https://docs.xquik.com/mcp/overview',
+);
+
 console.log('Sample data seeded successfully!');
 console.log(`- GitHub MCP Server (github.com exact match)`);
 console.log(`- Jira MCP Server (*.atlassian.net wildcard match)`);
+console.log(`- Xquik MCP Server (xquik.com and docs.xquik.com exact matches)`);
